@@ -64,6 +64,38 @@ export async function updateEntry(id, payload) {
   await updateDoc(doc(db, "users", uid, "entries", id), payload);
 }
 
+export async function listSalaryPayments() {
+  const uid = uidRequired();
+  const savedPayments = localStorage.getItem(`salaryPayments_${uid}`);
+  return savedPayments ? JSON.parse(savedPayments) : [];
+}
+
+export async function saveSalaryPayment(payload) {
+  const uid = uidRequired();
+  const savedPayments = await listSalaryPayments();
+  const payment = { ...payload, id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}` };
+  localStorage.setItem(`salaryPayments_${uid}`, JSON.stringify([...savedPayments, payment]));
+  return payment;
+}
+
+export async function updateSalaryPayment(id, payload) {
+  const uid = uidRequired();
+  const savedPayments = await listSalaryPayments();
+  const updatedPayments = savedPayments.map((payment) => (
+    payment.id === id ? { ...payment, ...payload } : payment
+  ));
+  localStorage.setItem(`salaryPayments_${uid}`, JSON.stringify(updatedPayments));
+}
+
+export async function removeSalaryPayment(id) {
+  const uid = uidRequired();
+  const savedPayments = await listSalaryPayments();
+  localStorage.setItem(
+    `salaryPayments_${uid}`,
+    JSON.stringify(savedPayments.filter((payment) => payment.id !== id)),
+  );
+}
+
 export async function listUsers() {
   const snap = await getDocs(collection(db, "users"));
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));

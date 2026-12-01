@@ -30,12 +30,16 @@ import {
   listEntriesByUser,
   listInstitutes,
   listInstitutesByUser,
+  listSalaryPayments,
   listUsers,
   rejectUser,
   removeEntry,
   removeInstitute,
+  removeSalaryPayment,
+  saveSalaryPayment,
   updateEntry,
   updateInstitute,
+  updateSalaryPayment,
   updateUserProfile,
 } from "./services/dataService";
 import { ADMIN_EMAIL } from "./services/firebase";
@@ -67,6 +71,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState("today");
   const [institutes, setInstitutes] = useState([]);
   const [entries, setEntries] = useState([]);
+  const [salaryPayments, setSalaryPayments] = useState([]);
   const [adminUsers, setAdminUsers] = useState([]);
   const [adminSelectedUserId, setAdminSelectedUserId] = useState("");
   const [adminEntries, setAdminEntries] = useState([]);
@@ -108,10 +113,16 @@ export default function App() {
   }, []);
 
   async function reloadData() {
-    const [inst, ent, batchList] = await Promise.all([listInstitutes(), listEntries(), listBatches()]);
+    const [inst, ent, batchList, payments] = await Promise.all([
+      listInstitutes(),
+      listEntries(),
+      listBatches(),
+      listSalaryPayments(),
+    ]);
     setInstitutes(inst);
     setEntries(ent);
     setBatches(batchList);
+    setSalaryPayments(payments);
 
     // Get saved institute selection
     const savedInstituteId = localStorage.getItem(`selectedInstitute_${user.uid}`);
@@ -150,6 +161,7 @@ export default function App() {
     if (!user || !isApproved) {
       setInstitutes([]);
       setEntries([]);
+      setSalaryPayments([]);
       return;
     }
     reloadData().catch((e) => window.alert(e.message));
@@ -187,6 +199,23 @@ export default function App() {
   function handleTabChange(nextTab) {
     setActiveTab(nextTab);
     window.location.hash = nextTab;
+  }
+
+  async function handleSaveSalaryPayment(payment) {
+    const savedPayment = await saveSalaryPayment(payment);
+    setSalaryPayments((previous) => [...previous, savedPayment]);
+  }
+
+  async function handleUpdateSalaryPayment(id, updates) {
+    await updateSalaryPayment(id, updates);
+    setSalaryPayments((previous) => previous.map((payment) => (
+      payment.id === id ? { ...payment, ...updates } : payment
+    )));
+  }
+
+  async function handleDeleteSalaryPayment(id) {
+    await removeSalaryPayment(id);
+    setSalaryPayments((previous) => previous.filter((payment) => payment.id !== id));
   }
 
   function closeMenu() {
@@ -1302,6 +1331,11 @@ export default function App() {
             fiscalTdsEstimate={fiscalTdsEstimate}
             fiscalYearLabel={fiscalYearLabel}
             onDownloadCsv={downloadCsv}
+            salaryPayments={salaryPayments}
+            onSavePayment={handleSaveSalaryPayment}
+            onUpdatePayment={handleUpdateSalaryPayment}
+            onDeletePayment={handleDeleteSalaryPayment}
+            entries={entries}
           />
         )}
 

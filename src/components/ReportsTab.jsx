@@ -1,7 +1,13 @@
-import { useState } from "react";
-import { ChevronLeft, ChevronRight, Download } from "lucide-react";
+import { useEffect, useState } from "react";
+import { CheckCircle2, ChevronLeft, ChevronRight, Download, Pencil, Receipt, Trash2 } from "lucide-react";
+import Swal from "sweetalert2";
 import { MONTHS, YEAR_OPTIONS } from "../utils/constants";
-import { formatIndianCurrency } from "../utils/calculations";
+import { calculateSalary, formatIndianCurrency, getYearForEntry } from "../utils/calculations";
+
+function getLocalDateInputValue() {
+  const today = new Date();
+  return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+}
 
 function ProfessionalBreakdown({ title, rows, total, totalHours, period, delay = 0, control }) {
   return (
@@ -69,6 +75,11 @@ export default function ReportsTab({
   fiscalTdsEstimate,
   fiscalYearLabel,
   onDownloadCsv,
+  salaryPayments,
+  onSavePayment,
+  onUpdatePayment,
+  onDeletePayment,
+  entries,
 }) {
   const goToPrevMonth = () => {
     if (month === 0) {
@@ -80,6 +91,130 @@ export default function ReportsTab({
   };
 
   const [showFiscalBreakdown, setShowFiscalBreakdown] = useState(false);
+  const [activeSection, setActiveSection] = useState("reports");
+  const [paymentPeriod, setPaymentPeriod] = useState(() => {
+    const today = new Date();
+    return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
+  });
+  const [paymentAmount, setPaymentAmount] = useState("");
+  const [creditedDate, setCreditedDate] = useState(getLocalDateInputValue);
+  const [paymentNote, setPaymentNote] = useState("");
+  const [editingPaymentId, setEditingPaymentId] = useState(null);
+  const [isSavingPayment, setIsSavingPayment] = useState(false);
+  const [paymentError, setPaymentError] = useState("");
+  const [paymentNotice, setPaymentNotice] = useState("");
+  useEffect(() => {
+    setPaymentAmount("");
+    setCreditedDate(getLocalDateInputValue());
+    setPaymentNote("");
+    setEditingPaymentId(null);
+    setPaymentError("");
+    setPaymentNotice("");
+  }, [paymentPeriod]);
+
+  const monthPayments = salaryPayments.filter((payment) => payment.period === paymentPeriod);
+  const receivedTotal = monthPayments.reduce(
+    (total, payment) => total + (payment.creditedDate ? Number(payment.amount) : 0),
+    0,
+  );
+  const previouslyPendingTotal = monthPayments.reduce(
+    (total, payment) => total + (!payment.creditedDate ? Number(payment.amount) : 0),
+    0,
+  );
+  const [selectedYear, selectedMonth] = paymentPeriod.split("-").map(Number);
+  const expectedSalary = entries
+    .filter((entry) => entry.month === MONTHS[selectedMonth - 1] && getYearForEntry(entry) === selectedYear)
+    .reduce((total, entry) => total + calculateSalary(entry.minutes, entry.hourlyRate, entry.tds), 0);
+  const pendingSalary = Math.max(Math.max(expectedSalary, previouslyPendingTotal) - receivedTotal, 0);
+
+  async function handleSavePayment(event) {
+    event.preventDefault();
+    const amount = Number(paymentAmount);
+    if (!Number.isFinite(amount) || amount <= 0 || !creditedDate) {
+      setPaymentError("Enter a valid amount and received date.");
+      return;
+    }
+
+    setIsSavingPayment(true);
+    setPaymentError("");
+    setPaymentNotice("");
+    try {
+      const updates = { amount, creditedDate, note: paymentNote.trim() };
+      if (editingPaymentId) {
+        await onUpdatePayment(editingPaymentId, updates);
+        setEditingPaymentId(null);
+      } else {
+        await onSavePayment({ period: paymentPeriod, ...updates });
+      }
+      setPaymentAmount("");
+      setPaymentNote("");
+      setPaymentNotice(editingPaymentId ? "Payment record updated." : "Received payment recorded.");
+    } catch (error) {
+      setPaymentError(`Could not save this payment: ${error.message}`);
+    } finally {
+      setIsSavingPayment(false);
+    }
+  }
+
+  function startEditingPayment(payment) {
+    setEditingPaymentId(payment.id);
+    setPaymentAmount(String(payment.amount));
+    setCreditedDate(payment.creditedDate || getLocalDateInputValue());
+    setPaymentNote(payment.note || "");
+    setPaymentError("");
+    setPaymentNotice("");
+  }
+
+  function cancelEditingPayment() {
+    setEditingPaymentId(null);
+    setPaymentAmount("");
+    setCreditedDate(getLocalDateInputValue());
+    setPaymentNote("");
+    setPaymentError("");
+  }
+
+  async function confirmDeletePayment(payment) {
+    const result = await Swal.fire({
+      title: "Delete payment record?",
+      text: `Delete the ₹${formatIndianCurrency(payment.amount)} entry for ${formatPaymentPeriod(payment.period)}? This cannot be undone.`,
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonText: "Yes, delete",
+      cancelButtonText: "Cancel",
+      confirmButtonColor: "#dc2626",
+    });
+    if (!result.isConfirmed) return;
+
+    try {
+      await onDeletePayment(payment.id);
+      if (editingPaymentId === payment.id) cancelEditingPayment();
+      setPaymentNotice("Payment record deleted.");
+      setPaymentError("");
+    } catch (error) {
+      setPaymentError(`Could not delete this payment: ${error.message}`);
+    }
+  }
+
+  function formatPaymentPeriod(period) {
+    const [paymentYear, paymentMonth] = period.split("-").map(Number);
+    return `${MONTHS[paymentMonth - 1]} ${paymentYear}`;
+  }
+
+  function shiftPaymentPeriod(offset) {
+    const [currentYear, currentMonth] = paymentPeriod.split("-").map(Number);
+    const nextMonth = new Date(currentYear, currentMonth - 1 + offset, 1);
+    setPaymentPeriod(
+      `${nextMonth.getFullYear()}-${String(nextMonth.getMonth() + 1).padStart(2, "0")}`,
+    );
+  }
+
+  function formatPaymentDate(date) {
+    return new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+  }
 
   const goToNextMonth = () => {
     if (month === 11) {
@@ -94,16 +229,191 @@ export default function ReportsTab({
     <div className="tab-content active space-y-6 animate-fade-in">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between animate-fade-in">
         <h2 className="text-2xl font-bold text-slate-200">Salary Reports</h2>
+        {activeSection === "reports" && (
+          <button
+            type="button"
+            className="btn-outline flex items-center justify-center gap-2 press-scale mt-0"
+            onClick={onDownloadCsv}
+          >
+            <Download size={16} />
+            Download Report
+          </button>
+        )}
+      </div>
+
+      <div className="flex gap-2 border-b border-slate-700" role="tablist" aria-label="Salary sections">
         <button
           type="button"
-          className="btn-outline flex items-center justify-center gap-2 press-scale mt-0"
-          onClick={onDownloadCsv}
+          role="tab"
+          aria-selected={activeSection === "reports"}
+          className={`rounded-none border-b-2 px-4 py-2 ${activeSection === "reports" ? "border-blue-400 bg-transparent text-blue-300" : "border-transparent bg-transparent text-slate-400"}`}
+          onClick={() => setActiveSection("reports")}
         >
-          <Download size={16} />
-          Download Report
+          Earnings
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeSection === "payments"}
+          className={`inline-flex items-center gap-2 rounded-none border-b-2 px-4 py-2 ${activeSection === "payments" ? "border-blue-400 bg-transparent text-blue-300" : "border-transparent bg-transparent text-slate-400"}`}
+          onClick={() => setActiveSection("payments")}
+        >
+          <Receipt size={16} />
+          Payment Tracker
         </button>
       </div>
 
+      {activeSection === "payments" ? (
+        <div className="space-y-6">
+          <div className="flex items-center justify-center gap-3">
+            <button
+              type="button"
+              aria-label="Previous payment month"
+              className="btn-outline mt-0 flex h-10 w-10 items-center justify-center p-0"
+              onClick={() => shiftPaymentPeriod(-1)}
+            >
+              <ChevronLeft size={18} />
+            </button>
+            <div
+              className="min-w-[150px] rounded-xl border border-blue-400/50 bg-blue-500/10 px-5 py-2 text-center font-semibold text-blue-200"
+              aria-live="polite"
+              aria-label={`Selected salary month: ${formatPaymentPeriod(paymentPeriod)}`}
+            >
+              {formatPaymentPeriod(paymentPeriod)}
+            </div>
+            <button
+              type="button"
+              aria-label="Next payment month"
+              className="btn-outline mt-0 flex h-10 w-10 items-center justify-center p-0"
+              onClick={() => shiftPaymentPeriod(1)}
+            >
+              <ChevronRight size={18} />
+            </button>
+          </div>
+
+          <section aria-label={`Salary status for ${formatPaymentPeriod(paymentPeriod)}`} className="space-y-4">
+            <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5">
+              <div className="text-sm text-amber-200">Pending salary</div>
+              <div className="mt-2 text-3xl font-bold text-amber-300">₹{formatIndianCurrency(pendingSalary)}</div>
+              <div className="mt-2 text-sm text-slate-400">
+                Expected salary ₹{formatIndianCurrency(expectedSalary)} · previously pending ₹{formatIndianCurrency(previouslyPendingTotal)} · received ₹{formatIndianCurrency(receivedTotal)}
+              </div>
+            </div>
+            <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-5">
+              <div className="text-sm text-emerald-200">Received salary</div>
+              <div className="mt-2 text-3xl font-bold text-emerald-300">₹{formatIndianCurrency(receivedTotal)}</div>
+              <div className="mt-2 text-sm text-slate-400">{monthPayments.length} payment{monthPayments.length === 1 ? "" : "s"} recorded for {formatPaymentPeriod(paymentPeriod)}</div>
+            </div>
+          </section>
+
+          <form onSubmit={handleSavePayment} className="space-y-4 rounded-2xl border border-slate-700/50 bg-slate-800/40 p-5">
+            <div>
+              <h3 className="text-lg font-semibold text-slate-200">
+                {editingPaymentId ? "Edit payment entry" : "Record received salary"}
+              </h3>
+              <p className="mt-1 text-sm text-slate-400">
+                Add each payment as it arrives. Existing monthly salary records without a received date remain pending until updated.
+              </p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="payment-amount">Amount received (₹)</label>
+                <input
+                  id="payment-amount"
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  value={paymentAmount}
+                  onChange={(event) => setPaymentAmount(event.target.value)}
+                  placeholder="Enter amount"
+                  required
+                />
+              </div>
+              <div>
+                <label htmlFor="payment-credited-date">Date received</label>
+                <input
+                  id="payment-credited-date"
+                  type="date"
+                  value={creditedDate}
+                  onChange={(event) => setCreditedDate(event.target.value)}
+                  required
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label htmlFor="payment-note">Note (optional)</label>
+                <textarea
+                  id="payment-note"
+                  value={paymentNote}
+                  onChange={(event) => setPaymentNote(event.target.value)}
+                  placeholder="Add any details for this receipt"
+                  rows={3}
+                  maxLength={500}
+                  className="mb-2 w-full resize-y rounded-xl border border-slate-700 bg-slate-900/70 px-3 py-2 text-slate-100 outline-none transition placeholder:text-slate-500 focus:border-blue-400"
+                />
+              </div>
+            </div>
+            {paymentError && <p className="text-sm text-red-300" role="alert">{paymentError}</p>}
+            {paymentNotice && <p className="text-sm text-emerald-300" role="status">{paymentNotice}</p>}
+            <button type="submit" className="btn-primary sm:w-auto" disabled={isSavingPayment}>
+              {isSavingPayment ? "Saving..." : editingPaymentId ? "Save changes" : "Add received payment"}
+            </button>
+            {editingPaymentId && (
+              <button type="button" className="btn-outline mt-0 sm:ml-2 sm:w-auto" onClick={cancelEditingPayment}>
+                Cancel edit
+              </button>
+            )}
+          </form>
+
+          <section className="space-y-3">
+            <h3 className="text-lg font-semibold text-slate-200">Pending and received payments</h3>
+            {monthPayments.length === 0 ? (
+              <p className="rounded-xl border border-slate-700/50 bg-slate-900/40 p-4 text-slate-400">
+                No payments have been recorded for {formatPaymentPeriod(paymentPeriod)}.
+              </p>
+            ) : (
+              [...monthPayments]
+                .sort((a, b) => (b.creditedDate || "").localeCompare(a.creditedDate || ""))
+                .map((payment) => (
+                  <div key={payment.id} className="flex flex-col gap-3 rounded-xl border border-slate-700/50 bg-slate-900/40 p-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <div className="font-semibold text-slate-200">
+                        {payment.creditedDate ? `Received on ${formatPaymentDate(payment.creditedDate)}` : "Pending — received date not entered"}
+                      </div>
+                      {payment.note && (
+                        <p className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-400">
+                          {payment.note}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between gap-4 sm:justify-end">
+                      <div className="font-semibold text-slate-100">₹{formatIndianCurrency(payment.amount)}</div>
+                      <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium ${payment.creditedDate ? "bg-emerald-500/15 text-emerald-300" : "bg-amber-500/15 text-amber-300"}`}>
+                        {payment.creditedDate ? <><CheckCircle2 size={14} /> Received</> : "Pending"}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={`Edit payment record for ${formatPaymentPeriod(payment.period)}`}
+                        className="icon-btn text-blue-300 hover:text-blue-200"
+                        onClick={() => startEditingPayment(payment)}
+                      >
+                        <Pencil size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Delete payment record for ${formatPaymentPeriod(payment.period)}`}
+                        className="danger-text-btn"
+                        onClick={() => confirmDeletePayment(payment)}
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  </div>
+                ))
+            )}
+          </section>
+        </div>
+      ) : (
+      <>
       <div className="grid grid-cols-1 gap-6">
         <ProfessionalBreakdown
           title="Monthly Performance"
@@ -197,6 +507,8 @@ export default function ReportsTab({
           </div>
         )}
       </div>
+      </>
+      )}
     </div>
   );
 }
