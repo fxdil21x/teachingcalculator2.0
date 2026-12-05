@@ -11,7 +11,7 @@ const firebaseConfig = {
   appId: "1:239533580131:web:19841566c3d777a7eafd56",
 };
 
-const app = initializeApp(firebaseConfig);
+export const app = initializeApp(firebaseConfig);
 
 export const auth = getAuth(app);
 export const db = getFirestore(app);

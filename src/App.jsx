@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Eye, EyeOff, Menu, X, User, Lock, Key, HelpCircle, LogOut, Shield, Calculator } from "lucide-react";
+import { Eye, EyeOff, Menu, X, User, Lock, Key, HelpCircle, LogOut, Shield, Calculator, Bell } from "lucide-react";
 import Swal from "sweetalert2";
 import BatchReportTab from "./components/BatchReportTab";
 import AdminTab from "./components/AdminTab";
@@ -16,6 +16,7 @@ import BottomNav from "./components/ui/BottomNav";
 import Header from "./components/ui/Header";
 import FAB from "./components/ui/FAB";
 import { useAuthState } from "./hooks/useAuthState";
+import { useDeviceNotifications } from "./hooks/useDeviceNotifications";
 import { usePwaInstall } from "./hooks/usePwaInstall";
 import { login, logout, signup, forgotPassword } from "./services/authService";
 import {
@@ -48,6 +49,7 @@ import {
   updateUserProfile,
 } from "./services/dataService";
 import { ADMIN_EMAIL } from "./services/firebase";
+import { sendDeviceNotification } from "./services/notificationService";
 import { buildEntryPayload, calculateMinutes, calculateSalary, getYearForEntry, formatIndianCurrency } from "./utils/calculations";
 import { MONTHS } from "./utils/constants";
 
@@ -71,6 +73,7 @@ const ADMIN_ONLY_TABS = ["adminDashboard", "admin"];
 export default function App() {
   const { user, profile, isAdmin, isApproved, loading } = useAuthState();
   const { install } = usePwaInstall();
+  const deviceNotifications = useDeviceNotifications(user);
 
   const now = new Date();
   const [activeTab, setActiveTab] = useState("today");
@@ -250,6 +253,30 @@ export default function App() {
       if (!item.startDate || !item.endDate) return [];
       return [{ ...item, excludedDates: [...new Set([...(item.excludedDates || []), date])] }];
     }));
+  }
+
+  async function handleDeviceNotificationToggle() {
+    try {
+      if (deviceNotifications.enabled) {
+        await deviceNotifications.disable();
+        await Swal.fire({ title: "Notifications disabled", icon: "success", timer: 1300, showConfirmButton: false });
+      } else {
+        await deviceNotifications.enable();
+        await Swal.fire({
+          title: "Notifications enabled",
+          text: "You can now receive announcements on this device.",
+          icon: "success",
+          timer: 1800,
+          showConfirmButton: false,
+        });
+      }
+    } catch (error) {
+      await Swal.fire({ title: "Notification setting failed", text: error.message, icon: "error" });
+    }
+  }
+
+  async function handleSendDeviceNotification(title, message) {
+    return sendDeviceNotification(user, title, message);
   }
 
   function closeMenu() {
@@ -1466,6 +1493,7 @@ export default function App() {
                 onApprove={handleApprove}
                 onReject={handleReject}
                 onDelete={handleDeleteUser}
+                onSendNotification={handleSendDeviceNotification}
               />
             )}
           </div>
@@ -1514,6 +1542,20 @@ export default function App() {
             </div>
 
             <div className="space-y-3">
+              <button
+                type="button"
+                className="flex w-full items-center justify-between rounded-2xl border border-slate-700/70 bg-slate-950/70 px-4 py-3 text-left text-slate-100 hover:border-blue-400 disabled:cursor-wait disabled:opacity-60"
+                onClick={handleDeviceNotificationToggle}
+                disabled={deviceNotifications.isUpdating}
+              >
+                <span className="flex items-center gap-2">
+                  <Bell size={18} />
+                  {deviceNotifications.enabled ? "Disable device notifications" : "Enable device notifications"}
+                </span>
+                <span className="text-xs text-slate-400">
+                  {deviceNotifications.isUpdating ? "Updating..." : deviceNotifications.enabled ? "On" : "Off"}
+                </span>
+              </button>
               <button
                 type="button"
                 className="flex w-full items-center justify-between rounded-2xl border border-slate-700/70 bg-slate-950/70 px-4 py-3 text-left text-slate-100 hover:border-blue-400"
