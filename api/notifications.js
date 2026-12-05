@@ -115,6 +115,7 @@ async function handleSend(db, body) {
 
 export default async function handler(request, response) {
   if (request.method === "GET") {
+    response.setHeader("Cache-Control", "no-store, max-age=0");
     const vapidKey = process.env.VITE_FIREBASE_VAPID_KEY || process.env.FIREBASE_VAPID_KEY;
     if (!vapidKey) {
       return sendJson(response, 503, { error: "Push notifications are not configured. Add the Firebase Web Push key in Vercel." });

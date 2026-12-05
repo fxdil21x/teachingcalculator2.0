@@ -1,4 +1,4 @@
-const CACHE_NAME = "th-calculator-v4";
+const CACHE_NAME = "th-calculator-v5";
 const ASSETS_TO_CACHE = [
   "/",
   "/index.html",
@@ -35,6 +35,7 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
+  if (new URL(event.request.url).pathname.startsWith("/api/")) return;
   
   event.respondWith(
     fetch(event.request)

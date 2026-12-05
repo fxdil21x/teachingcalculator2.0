@@ -26,7 +26,7 @@ export async function enableDeviceNotifications(user) {
     throw new Error("Push notifications are not supported in this browser.");
   }
 
-  const vapidResponse = await fetch("/api/notifications");
+  const vapidResponse = await fetch("/api/notifications", { cache: "no-store" });
   const vapidConfiguration = await vapidResponse.json().catch(() => ({}));
   if (!vapidResponse.ok || typeof vapidConfiguration.vapidKey !== "string" || !vapidConfiguration.vapidKey) {
     throw new Error(vapidConfiguration.error || "Push notifications are not configured on the server yet.");
