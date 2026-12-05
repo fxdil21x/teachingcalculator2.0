@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, Clock3, Pencil, Plus, Trash2 } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Clock3, Pencil, Plus, Trash2, X } from "lucide-react";
 import Swal from "sweetalert2";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -48,6 +48,7 @@ export default function ScheduleTab({ institutes, schedules, onSave, onDelete })
     return new Date(today.getFullYear(), today.getMonth(), 1);
   });
   const [selectedDate, setSelectedDate] = useState(todayKey);
+  const [isDayDetailsOpen, setIsDayDetailsOpen] = useState(false);
   const [form, setForm] = useState(createEmptyForm);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -81,6 +82,7 @@ export default function ScheduleTab({ institutes, schedules, onSave, onDelete })
     const date = new Date(`${dateKey}T00:00:00`);
     setSelectedDate(dateKey);
     if (!isCurrentMonth) setVisibleMonth(new Date(date.getFullYear(), date.getMonth(), 1));
+    setIsDayDetailsOpen(true);
     setIsFormOpen(false);
     setForm(createEmptyForm());
     setError("");
@@ -264,163 +266,200 @@ export default function ScheduleTab({ institutes, schedules, onSave, onDelete })
         </div>
       </section>
 
-      <section className="rounded-2xl border border-slate-700/70 bg-slate-900/45 p-4 sm:p-5">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-blue-300">Selected day</p>
-            <h3 className="mt-1 text-lg font-semibold text-slate-100">{formatLongDate(selectedDate)}</h3>
-            <p className="mt-1 text-xs text-slate-500">A class in a date range can be removed from this day only.</p>
-          </div>
-          <button
-            type="button"
-            className="btn-primary mt-0 flex w-auto items-center gap-2"
-            onClick={openNewSchedule}
-            disabled={institutes.length === 0}
+      {isDayDetailsOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-3 backdrop-blur-sm sm:p-6"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !isSaving) {
+              setIsDayDetailsOpen(false);
+              setIsFormOpen(false);
+              setError("");
+            }
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="schedule-day-title"
+            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-4 shadow-2xl sm:p-6"
           >
-            <Plus size={16} />
-            Add class
-          </button>
-        </div>
-
-        {institutes.length === 0 && (
-          <p className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">
-            Add an institute in the Calculate tab before creating a class schedule.
-          </p>
-        )}
-
-        {selectedSchedules.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-slate-700 p-4 text-sm text-slate-400">
-            No classes planned for this day yet. Select “Add class” to create a schedule.
-          </p>
-        ) : (
-          <div className="space-y-3">
-            {selectedSchedules.map((schedule) => (
-              <article key={schedule.id} className="flex flex-col gap-3 rounded-xl border border-indigo-400/20 bg-indigo-500/[0.07] p-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0">
-                  <p className="font-semibold text-indigo-200">{schedule.instituteName}</p>
-                  <p className="mt-1 break-words text-slate-100">{schedule.topic}</p>
-                  {schedule.startDate && schedule.endDate && (
-                    <p className="mt-1 text-xs text-slate-500">
-                      Daily from {formatLongDate(schedule.startDate)} to {formatLongDate(schedule.endDate)}
-                    </p>
-                  )}
-                  {schedule.time && (
-                    <p className="mt-2 flex items-center gap-1.5 text-sm text-slate-400">
-                      <Clock3 size={14} />
-                      {formatTime(schedule.time)}
-                    </p>
-                  )}
-                </div>
-                <div className="flex items-center justify-end gap-2">
-                  <button
-                    type="button"
-                    className="btn-outline mt-0 flex w-auto items-center gap-1.5"
-                    onClick={() => openEditSchedule(schedule)}
-                  >
-                    <Pencil size={14} />
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Delete ${schedule.topic} class`}
-                    className="danger-text-btn flex items-center gap-1.5"
-                    onClick={() => confirmDelete(schedule)}
-                  >
-                    <Trash2 size={16} />
-                    <span className="sm:hidden">Delete</span>
-                  </button>
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
-
-        {isFormOpen && (
-          <form onSubmit={submitSchedule} className="mt-4 space-y-4 rounded-xl border border-blue-400/30 bg-slate-950/55 p-4">
-            <div>
-              <h4 className="font-semibold text-slate-100">{form.id ? "Edit class" : "Add a class"}</h4>
-              <p className="mt-1 text-sm text-slate-400">
-                {form.id ? "Changes apply to the entire date range." : "This class will appear on every day in the selected range."}
-              </p>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="mb-5 flex items-start justify-between gap-3">
               <div>
-                <label htmlFor="schedule-start-date">Start date</label>
-                <input
-                  id="schedule-start-date"
-                  type="date"
-                  value={form.startDate}
-                  onChange={(event) => setForm((current) => ({ ...current, startDate: event.target.value }))}
-                  required
-                />
+                <p className="text-xs font-semibold uppercase tracking-wide text-blue-300">Selected day</p>
+                <h3 id="schedule-day-title" className="mt-1 text-lg font-semibold text-slate-100">
+                  {formatLongDate(selectedDate)}
+                </h3>
+                <p className="mt-1 text-xs text-slate-500">A class in a date range can be removed from this day only.</p>
               </div>
-              <div>
-                <label htmlFor="schedule-end-date">End date</label>
-                <input
-                  id="schedule-end-date"
-                  type="date"
-                  min={form.startDate || undefined}
-                  value={form.endDate}
-                  onChange={(event) => setForm((current) => ({ ...current, endDate: event.target.value }))}
-                  required
-                />
-              </div>
-              <div>
-                <label htmlFor="schedule-institute">Institute</label>
-                <select
-                  id="schedule-institute"
-                  value={form.instituteId}
-                  onChange={(event) => setForm((current) => ({ ...current, instituteId: event.target.value }))}
-                  required
-                >
-                  <option value="">Select an institute</option>
-                  {institutes.map((institute) => (
-                    <option key={institute.id} value={institute.id}>{institute.name}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label htmlFor="schedule-time">Class time (optional)</label>
-                <input
-                  id="schedule-time"
-                  type="time"
-                  value={form.time}
-                  onChange={(event) => setForm((current) => ({ ...current, time: event.target.value }))}
-                />
-              </div>
-            </div>
-            <div>
-              <label htmlFor="schedule-topic">Topic</label>
-              <input
-                id="schedule-topic"
-                type="text"
-                value={form.topic}
-                onChange={(event) => setForm((current) => ({ ...current, topic: event.target.value }))}
-                placeholder="What will you teach?"
-                maxLength={120}
-                required
-              />
-            </div>
-            {error && <p className="text-sm text-red-300" role="alert">{error}</p>}
-            <div className="flex flex-wrap gap-2">
-              <button type="submit" className="btn-primary mt-0 w-auto" disabled={isSaving}>
-                {isSaving ? "Saving..." : form.id ? "Save changes" : "Save class"}
-              </button>
               <button
                 type="button"
-                className="btn-outline mt-0 w-auto"
+                aria-label="Close day schedule"
+                className="icon-btn text-slate-300 hover:text-white"
                 onClick={() => {
+                  setIsDayDetailsOpen(false);
                   setIsFormOpen(false);
-                  setForm(createEmptyForm());
                   setError("");
                 }}
               >
-                Cancel
+                <X size={20} />
               </button>
             </div>
-          </form>
-        )}
-      </section>
+
+            {institutes.length === 0 && (
+              <p className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">
+                Add an institute in the Calculate tab before creating a class schedule.
+              </p>
+            )}
+
+            {selectedSchedules.length === 0 ? (
+              <p className="mb-4 rounded-xl border border-dashed border-slate-700 p-4 text-sm text-slate-400">
+                No classes planned for this day yet.
+              </p>
+            ) : (
+              <div className="mb-4 space-y-3">
+                {selectedSchedules.map((schedule) => (
+                  <article key={schedule.id} className="rounded-xl border border-indigo-400/20 bg-indigo-500/[0.07] p-4">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-indigo-200">{schedule.instituteName}</p>
+                        <p className="mt-1 break-words text-slate-100">{schedule.topic}</p>
+                        {schedule.startDate && schedule.endDate && (
+                          <p className="mt-1 text-xs text-slate-500">
+                            Daily from {formatLongDate(schedule.startDate)} to {formatLongDate(schedule.endDate)}
+                          </p>
+                        )}
+                        {schedule.time && (
+                          <p className="mt-2 flex items-center gap-1.5 text-sm text-slate-400">
+                            <Clock3 size={14} />
+                            {formatTime(schedule.time)}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex shrink-0 items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          className="btn-outline mt-0 flex w-auto items-center gap-1.5"
+                          onClick={() => openEditSchedule(schedule)}
+                        >
+                          <Pencil size={14} />
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Remove ${schedule.topic} from this day`}
+                          className="danger-text-btn flex items-center gap-1.5"
+                          onClick={() => confirmDelete(schedule)}
+                        >
+                          <Trash2 size={16} />
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+
+            {!isFormOpen && (
+              <button
+                type="button"
+                className="btn-primary mt-0 flex w-full items-center justify-center gap-2 sm:w-auto"
+                onClick={openNewSchedule}
+                disabled={institutes.length === 0}
+              >
+                <Plus size={16} />
+                Add class
+              </button>
+            )}
+
+            {isFormOpen && (
+              <form onSubmit={submitSchedule} className="space-y-4 rounded-xl border border-blue-400/30 bg-slate-950/55 p-4">
+                <div>
+                  <h4 className="font-semibold text-slate-100">{form.id ? "Edit class" : "Add a class"}</h4>
+                  <p className="mt-1 text-sm text-slate-400">
+                    {form.id ? "Changes apply to the entire date range." : "This class will appear on every day in the selected range."}
+                  </p>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="schedule-start-date">Start date</label>
+                    <input
+                      id="schedule-start-date"
+                      type="date"
+                      value={form.startDate}
+                      onChange={(event) => setForm((current) => ({ ...current, startDate: event.target.value }))}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="schedule-end-date">End date</label>
+                    <input
+                      id="schedule-end-date"
+                      type="date"
+                      min={form.startDate || undefined}
+                      value={form.endDate}
+                      onChange={(event) => setForm((current) => ({ ...current, endDate: event.target.value }))}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="schedule-institute">Institute</label>
+                    <select
+                      id="schedule-institute"
+                      value={form.instituteId}
+                      onChange={(event) => setForm((current) => ({ ...current, instituteId: event.target.value }))}
+                      required
+                    >
+                      <option value="">Select an institute</option>
+                      {institutes.map((institute) => (
+                        <option key={institute.id} value={institute.id}>{institute.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="schedule-time">Class time (optional)</label>
+                    <input
+                      id="schedule-time"
+                      type="time"
+                      value={form.time}
+                      onChange={(event) => setForm((current) => ({ ...current, time: event.target.value }))}
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="schedule-topic">Topic</label>
+                  <input
+                    id="schedule-topic"
+                    type="text"
+                    value={form.topic}
+                    onChange={(event) => setForm((current) => ({ ...current, topic: event.target.value }))}
+                    placeholder="What will you teach?"
+                    maxLength={120}
+                    required
+                  />
+                </div>
+                {error && <p className="text-sm text-red-300" role="alert">{error}</p>}
+                <div className="flex flex-wrap gap-2">
+                  <button type="submit" className="btn-primary mt-0 w-auto" disabled={isSaving}>
+                    {isSaving ? "Saving..." : form.id ? "Save changes" : "Save class"}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-outline mt-0 w-auto"
+                    onClick={() => {
+                      setIsFormOpen(false);
+                      setForm(createEmptyForm());
+                      setError("");
+                    }}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
+          </section>
+        </div>
+      )}
     </div>
   );
 }

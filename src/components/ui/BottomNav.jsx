@@ -1,4 +1,4 @@
-import { Calculator, Calendar, CalendarDays, FileText, BarChart3, BookOpen } from "lucide-react";
+import { BarChart3, BookOpen, Calculator, Calendar, CalendarDays, FileText } from "lucide-react";
 
 const NAV_ITEMS = [
   { id: "today", label: "Calculate", icon: Calculator },
@@ -11,7 +11,7 @@ const NAV_ITEMS = [
 
 export default function BottomNav({ activeTab, onTabChange }) {
   return (
-    <nav className="bottom-nav">
+    <nav className="bottom-nav" aria-label="Main navigation">
       <div className="bottom-nav-inner">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
