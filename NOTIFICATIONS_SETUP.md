@@ -17,7 +17,9 @@ Add these variables to the Vercel project for every environment that should send
 - `FIREBASE_SERVICE_ACCOUNT_JSON`: the complete service account JSON. Keep this server-only; never prefix it with `VITE_`.
 - `ADMIN_EMAIL`: optional override for the administrator email. Defaults to the administrator configured in `src/services/firebase.js`.
 
-Redeploy the Vercel project after adding the variables. The API route uses Firebase Admin credentials only on the server and checks the caller's Firebase ID token before registering devices or sending a notification. The unauthenticated GET route returns only the public VAPID key.
+The Vercel project must use Node.js 22.12 or newer for the notification API's Firebase Admin dependencies. This minimum is declared in `package.json`; make sure the Vercel project's Node.js version setting does not override it with an older runtime.
+
+Redeploy the Vercel project after adding the variables or changing its Node.js version. The API route uses Firebase Admin credentials only on the server and checks the caller's Firebase ID token before registering devices or sending a notification. The unauthenticated GET route returns only the public VAPID key.
 
 ## User and admin steps
 
