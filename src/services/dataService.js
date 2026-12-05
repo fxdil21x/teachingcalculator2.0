@@ -96,6 +96,46 @@ export async function removeSalaryPayment(id) {
   );
 }
 
+export async function listClassSchedules() {
+  const uid = uidRequired();
+  const savedSchedules = localStorage.getItem(`classSchedules_${uid}`);
+  return savedSchedules ? JSON.parse(savedSchedules) : [];
+}
+
+export async function addClassSchedule(payload) {
+  const uid = uidRequired();
+  const savedSchedules = await listClassSchedules();
+  const schedule = { ...payload, id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}` };
+  localStorage.setItem(`classSchedules_${uid}`, JSON.stringify([...savedSchedules, schedule]));
+  return schedule;
+}
+
+export async function updateClassSchedule(id, payload) {
+  const uid = uidRequired();
+  const savedSchedules = await listClassSchedules();
+  const updatedSchedules = savedSchedules.map((schedule) => {
+    if (schedule.id !== id) return schedule;
+    const updatedSchedule = { ...schedule, ...payload };
+    delete updatedSchedule.date;
+    return updatedSchedule;
+  });
+  localStorage.setItem(`classSchedules_${uid}`, JSON.stringify(updatedSchedules));
+}
+
+export async function removeClassScheduleOccurrence(id, date) {
+  const uid = uidRequired();
+  const savedSchedules = await listClassSchedules();
+  const updatedSchedules = savedSchedules.flatMap((schedule) => {
+    if (schedule.id !== id) return [schedule];
+
+    if (!schedule.startDate || !schedule.endDate) return [];
+
+    const excludedDates = [...new Set([...(schedule.excludedDates || []), date])];
+    return [{ ...schedule, excludedDates }];
+  });
+  localStorage.setItem(`classSchedules_${uid}`, JSON.stringify(updatedSchedules));
+}
+
 export async function listUsers() {
   const snap = await getDocs(collection(db, "users"));
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));

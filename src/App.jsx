@@ -10,6 +10,7 @@ import ChangePassword from "./components/ChangePassword";
 import InsightsTab from "./components/InsightsTab";
 import MonthlyTab from "./components/MonthlyTab";
 import ReportsTab from "./components/ReportsTab";
+import ScheduleTab from "./components/ScheduleTab";
 import Tabs from "./components/Tabs";
 import BottomNav from "./components/ui/BottomNav";
 import Header from "./components/ui/Header";
@@ -20,12 +21,16 @@ import { login, logout, signup, forgotPassword } from "./services/authService";
 import {
   addEntry,
   addBatch,
+  addClassSchedule,
   updateBatch,
+  updateClassSchedule,
   removeBatch,
+  removeClassScheduleOccurrence,
   addInstitute,
   approveUser,
   deleteUser,
   listBatches,
+  listClassSchedules,
   listEntries,
   listEntriesByUser,
   listInstitutes,
@@ -60,7 +65,7 @@ function aggregateRows(entries, sortDesc = false) {
   return rows;
 }
 
-const ALL_TABS = ["today", "monthly", "salary", "insights", "batch-report", "adminDashboard", "admin"];
+const ALL_TABS = ["today", "monthly", "schedule", "salary", "insights", "batch-report", "adminDashboard", "admin"];
 const ADMIN_ONLY_TABS = ["adminDashboard", "admin"];
 
 export default function App() {
@@ -72,6 +77,7 @@ export default function App() {
   const [institutes, setInstitutes] = useState([]);
   const [entries, setEntries] = useState([]);
   const [salaryPayments, setSalaryPayments] = useState([]);
+  const [classSchedules, setClassSchedules] = useState([]);
   const [adminUsers, setAdminUsers] = useState([]);
   const [adminSelectedUserId, setAdminSelectedUserId] = useState("");
   const [adminEntries, setAdminEntries] = useState([]);
@@ -113,16 +119,18 @@ export default function App() {
   }, []);
 
   async function reloadData() {
-    const [inst, ent, batchList, payments] = await Promise.all([
+    const [inst, ent, batchList, payments, schedules] = await Promise.all([
       listInstitutes(),
       listEntries(),
       listBatches(),
       listSalaryPayments(),
+      listClassSchedules(),
     ]);
     setInstitutes(inst);
     setEntries(ent);
     setBatches(batchList);
     setSalaryPayments(payments);
+    setClassSchedules(schedules);
 
     // Get saved institute selection
     const savedInstituteId = localStorage.getItem(`selectedInstitute_${user.uid}`);
@@ -162,6 +170,7 @@ export default function App() {
       setInstitutes([]);
       setEntries([]);
       setSalaryPayments([]);
+      setClassSchedules([]);
       return;
     }
     reloadData().catch((e) => window.alert(e.message));
@@ -216,6 +225,31 @@ export default function App() {
   async function handleDeleteSalaryPayment(id) {
     await removeSalaryPayment(id);
     setSalaryPayments((previous) => previous.filter((payment) => payment.id !== id));
+  }
+
+  async function handleSaveClassSchedule(schedule) {
+    if (schedule.id) {
+      await updateClassSchedule(schedule.id, schedule);
+      setClassSchedules((previous) => previous.map((item) => {
+        if (item.id !== schedule.id) return item;
+        const updatedSchedule = { ...item, ...schedule };
+        delete updatedSchedule.date;
+        return updatedSchedule;
+      }));
+      return;
+    }
+
+    const savedSchedule = await addClassSchedule(schedule);
+    setClassSchedules((previous) => [...previous, savedSchedule]);
+  }
+
+  async function handleDeleteClassSchedule(id, date) {
+    await removeClassScheduleOccurrence(id, date);
+    setClassSchedules((previous) => previous.flatMap((item) => {
+      if (item.id !== id) return [item];
+      if (!item.startDate || !item.endDate) return [];
+      return [{ ...item, excludedDates: [...new Set([...(item.excludedDates || []), date])] }];
+    }));
   }
 
   function closeMenu() {
@@ -1312,6 +1346,15 @@ export default function App() {
             entries={filteredMonthly}
             onEdit={handleEditEntry}
             onDelete={handleDeleteEntry}
+          />
+        )}
+
+        {activeTab === "schedule" && isApproved && (
+          <ScheduleTab
+            institutes={institutes}
+            schedules={classSchedules}
+            onSave={handleSaveClassSchedule}
+            onDelete={handleDeleteClassSchedule}
           />
         )}
 

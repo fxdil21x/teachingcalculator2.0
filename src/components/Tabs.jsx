@@ -1,8 +1,9 @@
-import { Calculator, Calendar, FileText, BarChart3, BookOpen } from "lucide-react";
+import { Calculator, Calendar, CalendarDays, FileText, BarChart3, BookOpen } from "lucide-react";
 
 const TAB_CONFIG = [
   { id: "today", label: "Calculate", icon: Calculator },
   { id: "monthly", label: "Hours", icon: Calendar },
+  { id: "schedule", label: "Schedule", icon: CalendarDays },
   { id: "batch-report", label: "Batch Report", icon: BookOpen },
   { id: "salary", label: "Salary", icon: FileText },
   { id: "insights", label: "Insights", icon: BarChart3 },
