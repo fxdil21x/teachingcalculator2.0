@@ -26,8 +26,10 @@ export async function enableDeviceNotifications(user) {
     throw new Error("Push notifications are not supported in this browser.");
   }
 
-  if (!import.meta.env.VITE_FIREBASE_VAPID_KEY) {
-    throw new Error("Push notifications are not configured yet. Ask the administrator to configure the Firebase VAPID key.");
+  const vapidResponse = await fetch("/api/notifications");
+  const vapidConfiguration = await vapidResponse.json().catch(() => ({}));
+  if (!vapidResponse.ok || typeof vapidConfiguration.vapidKey !== "string" || !vapidConfiguration.vapidKey) {
+    throw new Error(vapidConfiguration.error || "Push notifications are not configured on the server yet.");
   }
 
   const permission = await Notification.requestPermission();
@@ -50,7 +52,7 @@ export async function enableDeviceNotifications(user) {
 
   const messaging = getMessaging();
   const token = await getToken(messaging, {
-    vapidKey: import.meta.env.VITE_FIREBASE_VAPID_KEY,
+    vapidKey: vapidConfiguration.vapidKey,
     serviceWorkerRegistration: registration,
   });
   if (!token) throw new Error("The browser did not provide a notification device token.");

@@ -114,8 +114,16 @@ async function handleSend(db, body) {
 }
 
 export default async function handler(request, response) {
+  if (request.method === "GET") {
+    const vapidKey = process.env.VITE_FIREBASE_VAPID_KEY || process.env.FIREBASE_VAPID_KEY;
+    if (!vapidKey) {
+      return sendJson(response, 503, { error: "Push notifications are not configured. Add the Firebase Web Push key in Vercel." });
+    }
+    return sendJson(response, 200, { vapidKey });
+  }
+
   if (request.method !== "POST") {
-    response.setHeader("Allow", "POST");
+    response.setHeader("Allow", "GET, POST");
     return sendJson(response, 405, { error: "Method not allowed." });
   }
 

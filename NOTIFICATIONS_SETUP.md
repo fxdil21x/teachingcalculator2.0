@@ -12,11 +12,12 @@ Device push requires a Firebase Web Push key and a Firebase service account. Do 
 
 Add these variables to the Vercel project for every environment that should send/receive notifications:
 
-- `VITE_FIREBASE_VAPID_KEY`: the public key from the Firebase Web Push certificate. This is included in the client build, so redeploy after setting or changing it.
+- `VITE_FIREBASE_VAPID_KEY`: the public key from the Firebase Web Push certificate. The app retrieves this public value from the Vercel API at runtime.
+- Alternatively, use `FIREBASE_VAPID_KEY` if you prefer to keep it out of the browser build; the API still returns only the public key required by Web Push.
 - `FIREBASE_SERVICE_ACCOUNT_JSON`: the complete service account JSON. Keep this server-only; never prefix it with `VITE_`.
 - `ADMIN_EMAIL`: optional override for the administrator email. Defaults to the administrator configured in `src/services/firebase.js`.
 
-Redeploy the Vercel project after adding the variables. The API route uses Firebase Admin credentials only on the server and checks the caller's Firebase ID token before registering devices or sending a notification.
+Redeploy the Vercel project after adding the variables. The API route uses Firebase Admin credentials only on the server and checks the caller's Firebase ID token before registering devices or sending a notification. The unauthenticated GET route returns only the public VAPID key.
 
 ## User and admin steps
 
